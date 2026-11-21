@@ -463,3 +463,11 @@ reliquias:
   robo-por-raid: 1            # reliquias que se lleva el atacante al ganar un asedio (-1 = todas)
   rango-reclamar: OFICIAL
   mostrar-coordenadas-libres: true
+
+# ============================================================
+#  ESQUEMAS (.schem) — el plugin los pega sin WorldEdit
+# ============================================================
+# Carpeta: plugins/GremiosGUI/esquemas/ (se rellena sola con 24 estructuras de zonas; puedes añadir los tuyos).
+esquemas:
+  ms-por-tick: 25        # tiempo máximo por tick pegando bloques (bajalo si hay lag)
+  deshacer-maximo: 3     # cuántos pegados se pueden deshacer por admin

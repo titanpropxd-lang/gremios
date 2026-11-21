@@ -55,7 +55,7 @@ import java.util.UUID;
 /** GremiosGUI: gremios, territorios, asedios, banco, impuestos y menús con resourcepack. */
 public class GremiosPlugin extends JavaPlugin {
     /** Marca de versión: se ve con /gremioadmin version para comprobar que corre el jar nuevo. */
-    public static final String BUILD = "2026-11-09-a (temporadas, MVP semanal, habitaciones y reliquias)";
+    public static final String BUILD = "2026-11-10-a (temporadas, habitaciones, reliquias y pegador de esquemas)";
 
     public CurrencyManager currency;
     public SnapshotManager snapshots;
@@ -96,6 +96,8 @@ public class GremiosPlugin extends JavaPlugin {
     public com.etheria.gremios.manager.TemplateManager templates;
     public com.etheria.gremios.gui.TemplateGui templateGui;
     public com.etheria.gremios.manager.SeasonManager seasons;
+    public com.etheria.gremios.manager.SchemManager schems;
+    public com.etheria.gremios.gui.SchemGui schemGui;
     public com.etheria.gremios.manager.RelicManager relics;
     public com.etheria.gremios.manager.RoomManager rooms;
     public com.etheria.gremios.gui.SeasonGui seasonGui;
@@ -163,6 +165,8 @@ public class GremiosPlugin extends JavaPlugin {
         templates = new com.etheria.gremios.manager.TemplateManager(this);
         templateGui = new com.etheria.gremios.gui.TemplateGui(this);
         diploGui = new com.etheria.gremios.gui.DiploGui(this);
+        schems = new com.etheria.gremios.manager.SchemManager(this);
+        schemGui = new com.etheria.gremios.gui.SchemGui(this);
         relics = new com.etheria.gremios.manager.RelicManager(this);
         rooms = new com.etheria.gremios.manager.RoomManager(this);
         seasons = new com.etheria.gremios.manager.SeasonManager(this);
@@ -186,6 +190,7 @@ public class GremiosPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(techGui, this);
         Bukkit.getPluginManager().registerEvents(templateGui, this);
         Bukkit.getPluginManager().registerEvents(diploGui, this);
+        Bukkit.getPluginManager().registerEvents(schemGui, this);
         Bukkit.getPluginManager().registerEvents(relics, this);
         Bukkit.getPluginManager().registerEvents(rooms, this);
         Bukkit.getPluginManager().registerEvents(seasons, this);

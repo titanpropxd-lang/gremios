@@ -78,6 +78,7 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
             case "diplomacia", "dip" -> adminDiplo(s, args);
             case "temporada", "temporadas", "ranking" -> new ExtraCommands(plugin).adminSeason(s, args);
             case "reliquia", "reliquias" -> new ExtraCommands(plugin).adminRelic(s, args);
+            case "esquema", "esquemas", "estructura", "estructuras", "schem" -> new ExtraCommands(plugin).adminSchem(s, args);
             case "discord" -> {
                 String dsub = args.length > 1 ? args[1].toLowerCase() : "";
                 switch (dsub) {
@@ -458,6 +459,7 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
         s.sendMessage("§6/gremioadmin §emoneda set §7(objeto en la mano) | info | dar <n>");
         s.sendMessage("§6/gremioadmin §epermitir|quitar <jugador> §7- permiso para fundar gremio");
         s.sendMessage("§6/gremioadmin §ebypass §7- ignora protecciones");
+        s.sendMessage("§6/gremioadmin §eesquema §7[menu|lista|pegar <id> [giro] [aire] [nosel]|deshacer|recargar|info <id>] §8- pega estructuras .schem sin WorldEdit");
         s.sendMessage("§6/gremioadmin §etemporada §7<estado|cerrarsemana|cerrartemporada|puntos|reset> §7| §ereliquia §7<lista|crear|efecto|colocar|devolver|borrar>");
         s.sendMessage("§6/gremioadmin §edar <jugador> <canon|catapulta|MUNICION> [n]");
         s.sendMessage("§6/gremioadmin §eraid prueba|forzar|terminar|lista ...");
@@ -469,7 +471,7 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (!sender.hasPermission("gremios.admin")) return out;
         if (args.length == 1) {
-            for (String x : List.of("panel", "moneda", "permitir", "quitar", "bypass", "dar", "raid", "xp", "nivel", "banco", "disolver", "reload", "evento", "zona", "mision", "tablon", "modelo", "npc", "discord", "web", "version", "ayuda", "diagnostico", "asistente", "auditoria", "temporada", "reliquia")) {
+            for (String x : List.of("panel", "moneda", "permitir", "quitar", "bypass", "dar", "raid", "xp", "nivel", "banco", "disolver", "reload", "evento", "zona", "mision", "tablon", "modelo", "npc", "discord", "web", "version", "ayuda", "diagnostico", "asistente", "auditoria", "temporada", "reliquia", "esquema")) {
                 if (x.startsWith(args[0].toLowerCase())) out.add(x);
             }
         } else if (args.length == 2) {
@@ -480,12 +482,17 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
             else if (s.equals("mision")) out.addAll(MisionCommand.SUBS);
             else if (s.equals("tablon")) out.addAll(TablonCommand.SUBS);
             else if (s.equals("modelo")) out.addAll(List.of("probar", "giro", "refrescar"));
+            else if (s.equals("esquema")) out.addAll(List.of("menu", "lista", "pegar", "deshacer", "recargar", "info"));
             else if (s.equals("raid")) out.addAll(List.of("prueba", "forzar", "terminar", "lista", "historial"));
             else if (s.equals("permitir") || s.equals("quitar") || s.equals("dar")) {
                 for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) out.add(p.getName());
             } else if (s.equals("xp") || s.equals("nivel") || s.equals("banco") || s.equals("disolver")) {
                 for (Guild g : plugin.guilds.all()) if (g.name.toLowerCase().startsWith(args[1].toLowerCase())) out.add(g.name);
             }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("esquema") && (args[1].equalsIgnoreCase("pegar") || args[1].equalsIgnoreCase("info"))) {
+            for (String id : plugin.schems.ids()) if (id.startsWith(args[2].toLowerCase())) out.add(id);
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("esquema") && args[1].equalsIgnoreCase("pegar")) {
+            out.addAll(List.of("0", "90", "180", "270"));
         } else if (args.length == 3 && args[0].equalsIgnoreCase("dar")) {
             out.addAll(List.of("canon", "catapulta"));
             for (SiegeItems.Ammo a : SiegeItems.Ammo.values()) out.add(a.name());

@@ -203,6 +203,60 @@ public class ExtraCommands {
         }
     }
 
+    public void adminSchem(CommandSender s, String[] a) {
+        String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "menu";
+        var sm = plugin.schems;
+        Player p = s instanceof Player pl ? pl : null;
+        switch (sub) {
+            case "menu" -> {
+                if (p == null) s.sendMessage("§cSolo jugadores.");
+                else plugin.schemGui.open(p);
+            }
+            case "lista" -> {
+                if (sm.all().isEmpty()) s.sendMessage("§7No hay esquemas en plugins/GremiosGUI/esquemas/");
+                String filtro = a.length > 2 ? a[2].toLowerCase(Locale.ROOT) : null;
+                for (var x : sm.all()) {
+                    if (filtro != null && !x.id.contains(filtro)) continue;
+                    s.sendMessage("§e" + x.id + " §7- " + x.w + "×" + x.h + "×" + x.l + " (" + x.solid + " bloques)");
+                }
+            }
+            case "info" -> {
+                var x = a.length > 2 ? sm.find(a[2]) : null;
+                if (x == null) {
+                    s.sendMessage("§cNo encuentro ese esquema (usa /gremioadmin esquema lista).");
+                    return;
+                }
+                s.sendMessage("§6" + x.id + " §7- " + x.w + "×" + x.h + "×" + x.l + ", " + x.solid + " bloques, offset " + x.ox + "," + x.oy + "," + x.oz);
+            }
+            case "recargar" -> s.sendMessage("§aRecargados §f" + sm.reload() + " §aesquemas.");
+            case "deshacer" -> {
+                if (p == null) s.sendMessage("§cSolo jugadores.");
+                else sm.undo(p);
+            }
+            case "pegar" -> {
+                if (p == null) {
+                    s.sendMessage("§cSolo jugadores (se pega donde estás).");
+                    return;
+                }
+                var x = a.length > 2 ? sm.find(a[2]) : null;
+                if (x == null) {
+                    s.sendMessage("§cNo encuentro ese esquema, o hay varios con ese nombre (usa el id completo: /gremioadmin esquema lista).");
+                    return;
+                }
+                int rot = 0;
+                boolean skipAir = false, select = true;
+                for (int i = 3; i < a.length; i++) {
+                    String t = a[i].toLowerCase(Locale.ROOT);
+                    if (t.matches("-?\\d+")) rot = Integer.parseInt(t);
+                    else if (t.equals("aire") || t.equals("-a")) skipAir = true;
+                    else if (t.equals("nosel")) select = false;
+                }
+                sm.place(p, x, p.getLocation(), rot, skipAir, select, null);
+            }
+            default -> s.sendMessage("§e/gremioadmin esquema <menu|lista [filtro]|info <id>|pegar <id> [0|90|180|270] [aire] [nosel]|deshacer|recargar>");
+        }
+    }
+
     public static Map<String, String> unused() {
         return Map.of();
     }
