@@ -471,3 +471,4 @@ reliquias:
 esquemas:
   ms-por-tick: 25        # tiempo máximo por tick pegando bloques (bajalo si hay lag)
   deshacer-maximo: 3     # cuántos pegados se pueden deshacer por admin
+  autoconfigurar: true   # al pegar una estructura (koth, jefe, mina, tala, cantera, pesca) crea sola la zona/evento ya listo

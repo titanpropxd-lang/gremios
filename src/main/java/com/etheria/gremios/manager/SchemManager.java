@@ -429,6 +429,11 @@ public class SchemManager {
      * Pega un esquema. origin = punto donde el esquema tiene su origen (el centro a nivel del suelo en los de Gremios).
      */
     public void place(Player who, Schem s, Location origin, int rotDeg, boolean skipAir, boolean selectAfter, Runnable onDone) {
+        place(who, s, origin, rotDeg, skipAir, selectAfter, plugin.getConfig().getBoolean("esquemas.autoconfigurar", true), onDone);
+    }
+
+    /** auto = al terminar crea sola la zona o el evento (KOTH, jefe, mina, tala, cantera, pesca) ya configurado. */
+    public void place(Player who, Schem s, Location origin, int rotDeg, boolean skipAir, boolean selectAfter, boolean auto, Runnable onDone) {
         if (busy) {
             Msg.to(who, "§cYa hay un esquema pegándose, espera a que termine.");
             return;
@@ -493,8 +498,145 @@ public class SchemManager {
             Msg.to(who, "§a✔ Esquema §f" + s.name + " §apegado: §f" + n[0] + " §abloques cambiados."
                     + (bad[0] > 0 ? " §e(" + bad[0] + " tipos de bloque desconocidos se omitieron, mira la consola)" : "")
                     + (selectAfter ? " §7Región seleccionada: ya puedes usar §f/gremioadmin zona area <id>§7 o §f/gremioadmin evento zona <id>§7." : ""));
+            if (auto) {
+                try {
+                    autoSetup(who, s, w, origin, fminX, minY, fminZ, fmaxX, maxY, fmaxZ);
+                } catch (Exception ex) {
+                    Msg.to(who, "§cNo pude autoconfigurar: " + ex.getMessage() + " (puedes hacerlo a mano con la región seleccionada).");
+                }
+            }
             if (onDone != null) onDone.run();
         });
+    }
+
+    // ------------------------------------------------------------------ autoconfiguración
+
+    private static String pretty(String name) {
+        String n = name.contains("_") ? name.substring(name.indexOf('_') + 1) : name;
+        StringBuilder sb = new StringBuilder();
+        for (String part : n.split("_")) {
+            if (part.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        }
+        return sb.toString();
+    }
+
+    private String freeId(String base, boolean zone) {
+        String id = base.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_\\-]", "_");
+        if (id.length() > 20) id = id.substring(0, 20);
+        String cur = id;
+        int k = 2;
+        while (zone ? plugin.zones.get(cur) != null : plugin.events.get(cur) != null) cur = id + "_" + k++;
+        return cur;
+    }
+
+    private static boolean passable(Block b) {
+        return b.isPassable() && !b.isLiquid();
+    }
+
+    /** Busca un punto de pie libre (suelo + 2 de aire) cerca del origen. */
+    private Location safeSpot(World w, int bx, int by, int bz) {
+        for (int r = 0; r <= 8; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int dy = 0; dy <= 3; dy++) {
+                        Block f = w.getBlockAt(bx + dx, by + dy, bz + dz);
+                        if (passable(f) && passable(f.getRelative(0, 1, 0)) && f.getRelative(0, -1, 0).getType().isSolid())
+                            return new Location(w, bx + dx + 0.5, by + dy, bz + dz + 0.5);
+                    }
+                }
+            }
+        }
+        return new Location(w, bx + 0.5, by, bz + 0.5);
+    }
+
+    private void produce(com.etheria.gremios.manager.ZoneManager.Zone z, Material m, int n) {
+        plugin.zones.addProduce(z, new org.bukkit.inventory.ItemStack(m), n);
+    }
+
+    /** Crea la zona de recursos o el evento correspondiente a la estructura recién pegada. */
+    private void autoSetup(Player who, Schem s, World w, Location origin, int x1, int y1, int z1, int x2, int y2, int z2) {
+        Location a = new Location(w, x1, y1, z1), b = new Location(w, x2, y2, z2);
+        String nm = pretty(s.name);
+        String key = s.name.toLowerCase(Locale.ROOT);
+        switch (s.cat) {
+            case "koth", "jefe" -> {
+                boolean koth = s.cat.equals("koth");
+                String id = freeId(s.name, false);
+                String err = plugin.events.create(id, koth ? com.etheria.gremios.model.EventDef.Type.KOTH : com.etheria.gremios.model.EventDef.Type.JEFE, koth ? "KOTH " + nm : nm);
+                if (err != null) {
+                    Msg.to(who, "§c" + err);
+                    return;
+                }
+                var d = plugin.events.get(id);
+                plugin.events.setZone(d, a, b);
+                if (koth) {
+                    plugin.events.setField(d, "mantener", "300");
+                    plugin.events.setField(d, "duracion", "30");
+                    plugin.events.setField(d, "xp", "500");
+                    plugin.events.setField(d, "coronas", "25");
+                } else {
+                    double hp = key.contains("foso") ? 4000 : key.contains("cripta") ? 3000 : key.contains("helado") ? 3500 : 2500;
+                    plugin.events.setField(d, "jefe", String.valueOf(hp));
+                    plugin.events.setField(d, "duracion", "20");
+                    plugin.events.setField(d, "xp", "800");
+                    plugin.events.setField(d, "coronas", "50");
+                }
+                Msg.to(who, "§a✔ Evento §f" + d.name + " §acreado y listo (id §f" + id + "§a). Iniciarlo: §f/gremioadmin evento iniciar " + id
+                        + " §7| programarlo solo: §f/gremioadmin evento cada " + id + " <min>");
+            }
+            case "mina", "tala", "cantera", "pesca" -> {
+                String kind = s.cat.toUpperCase(Locale.ROOT);
+                String id = freeId(s.name, true);
+                String err = plugin.zones.create(id, kind, nm);
+                if (err != null) {
+                    Msg.to(who, "§c" + err);
+                    return;
+                }
+                var z = plugin.zones.get(id);
+                plugin.zones.setArea(z, a, b);
+                switch (s.cat) {
+                    case "mina" -> {
+                        produce(z, Material.COAL, 12);
+                        produce(z, Material.IRON_INGOT, 6);
+                        if (key.contains("enana")) produce(z, Material.GOLD_INGOT, 4);
+                        if (key.contains("cristales")) {
+                            produce(z, Material.AMETHYST_SHARD, 8);
+                            produce(z, Material.LAPIS_LAZULI, 8);
+                        }
+                        if (key.contains("profunda")) {
+                            produce(z, Material.REDSTONE, 12);
+                            produce(z, Material.DIAMOND, 1);
+                        }
+                    }
+                    case "tala" -> {
+                        produce(z, key.contains("antigua") ? Material.DARK_OAK_LOG : Material.OAK_LOG, 16);
+                        produce(z, Material.SPRUCE_LOG, 8);
+                        produce(z, Material.STICK, 16);
+                    }
+                    case "cantera" -> {
+                        Material m = key.contains("arenisca") ? Material.SANDSTONE : key.contains("granito") ? Material.GRANITE
+                                : key.contains("marmol") ? Material.CALCITE : Material.COBBLESTONE;
+                        produce(z, m, 32);
+                        produce(z, Material.STONE, 16);
+                    }
+                    default -> {
+                        produce(z, Material.COD, 12);
+                        produce(z, Material.SALMON, 8);
+                        if (key.contains("faro")) produce(z, Material.PRISMARINE_SHARD, 4);
+                    }
+                }
+                plugin.zones.setField(z, "cada", "30");
+                plugin.zones.setField(z, "capacidad", "8");
+                plugin.zones.setField(z, "captura", "120");
+                plugin.zones.setNpc(z, safeSpot(w, origin.getBlockX(), origin.getBlockY(), origin.getBlockZ()));
+                Msg.to(who, "§a✔ Zona §f" + z.name + " §acreada y lista (id §f" + id + "§a): área, aldeano y recursos puestos. Ajustar: §f/gremioadmin zona menu");
+            }
+            default -> {
+            }
+        }
     }
 
     private static int[] rotXZ(int x, int z, int rot) {

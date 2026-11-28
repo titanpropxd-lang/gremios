@@ -244,16 +244,17 @@ public class ExtraCommands {
                     return;
                 }
                 int rot = 0;
-                boolean skipAir = false, select = true;
+                boolean skipAir = false, select = true, auto = plugin.getConfig().getBoolean("esquemas.autoconfigurar", true);
                 for (int i = 3; i < a.length; i++) {
                     String t = a[i].toLowerCase(Locale.ROOT);
                     if (t.matches("-?\\d+")) rot = Integer.parseInt(t);
                     else if (t.equals("aire") || t.equals("-a")) skipAir = true;
                     else if (t.equals("nosel")) select = false;
+                    else if (t.equals("nocfg")) auto = false;
                 }
-                sm.place(p, x, p.getLocation(), rot, skipAir, select, null);
+                sm.place(p, x, p.getLocation(), rot, skipAir, select, auto, null);
             }
-            default -> s.sendMessage("§e/gremioadmin esquema <menu|lista [filtro]|info <id>|pegar <id> [0|90|180|270] [aire] [nosel]|deshacer|recargar>");
+            default -> s.sendMessage("§e/gremioadmin esquema <menu|lista [filtro]|info <id>|pegar <id> [0|90|180|270] [aire] [nosel] [nocfg]|deshacer|recargar>");
         }
     }
 
