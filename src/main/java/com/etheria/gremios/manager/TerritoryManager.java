@@ -179,6 +179,10 @@ public class TerritoryManager {
         g.territoryLevel = 1;
         g.nextUpkeep = System.currentTimeMillis() + plugin.guilds.periodMs();
         g.upkeepMissed = 0;
+        if (plugin.getConfig().getBoolean("npcs.aleatorio-al-reclamar", true)) {
+            for (com.etheria.gremios.model.NpcRole r : com.etheria.gremios.model.NpcRole.values()) plugin.npcs.remove(t, r);
+            plugin.npcs.autoPlaceRandom(t);
+        }
         plugin.npcs.sync(t);
         plugin.banners.refresh(t);
         save();

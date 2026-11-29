@@ -103,6 +103,10 @@ public class GremiosPlugin extends JavaPlugin {
     public com.etheria.gremios.gui.SeasonGui seasonGui;
     public com.etheria.gremios.gui.RelicGui relicGui;
     public com.etheria.gremios.gui.RoomGui roomGui;
+    public com.etheria.gremios.manager.FlagManager flags;
+    public com.etheria.gremios.gui.FlagGui flagGui;
+    public com.etheria.gremios.manager.TownManager towns;
+    public com.etheria.gremios.gui.TownGui townGui;
     public com.etheria.gremios.gui.DiploGui diploGui;
 
     /** Jugadores admin que ignoran la protección de territorios. */
@@ -173,6 +177,10 @@ public class GremiosPlugin extends JavaPlugin {
         seasonGui = new com.etheria.gremios.gui.SeasonGui(this);
         relicGui = new com.etheria.gremios.gui.RelicGui(this);
         roomGui = new com.etheria.gremios.gui.RoomGui(this);
+        towns = new com.etheria.gremios.manager.TownManager(this);
+        townGui = new com.etheria.gremios.gui.TownGui(this);
+        flags = new com.etheria.gremios.manager.FlagManager(this);
+        flagGui = new com.etheria.gremios.gui.FlagGui(this);
 
         Bukkit.getPluginManager().registerEvents(menus, this);
         Bukkit.getPluginManager().registerEvents(events, this);
@@ -197,6 +205,10 @@ public class GremiosPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(seasonGui, this);
         Bukkit.getPluginManager().registerEvents(relicGui, this);
         Bukkit.getPluginManager().registerEvents(roomGui, this);
+        Bukkit.getPluginManager().registerEvents(towns, this);
+        Bukkit.getPluginManager().registerEvents(townGui, this);
+        Bukkit.getPluginManager().registerEvents(flags, this);
+        Bukkit.getPluginManager().registerEvents(flagGui, this);
 
         GremioCommand gc = new GremioCommand(this);
         reg("gremio", gc, gc);
@@ -206,6 +218,8 @@ public class GremiosPlugin extends JavaPlugin {
         reg("gremioadmin", ac, ac);
         GremioXpCommand xc = new GremioXpCommand(this);
         reg("gremioxp", xc, xc);
+        com.etheria.gremios.command.TownCommand pc = new com.etheria.gremios.command.TownCommand(this);
+        reg("pueblo", pc, pc);
 
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new GremioExpansion(this).register();
@@ -232,6 +246,8 @@ public class GremiosPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () -> seasons.tick(), 220L, 1200L);
         Bukkit.getScheduler().runTaskTimer(this, () -> relics.tick(), 160L, 100L);
         Bukkit.getScheduler().runTaskTimer(this, () -> rooms.tick(true), 100L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> flags.tick(), 140L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> towns.tick(), 150L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, () -> territories.flushDirty(), 600L, 600L);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             guilds.saveAll();
@@ -245,6 +261,8 @@ public class GremiosPlugin extends JavaPlugin {
             seasons.save();
             relics.save();
             rooms.save();
+            flags.save();
+            towns.save();
         }, 6000L, 6000L);
         Bukkit.getScheduler().runTaskTimer(this, () -> npcs.syncAll(), 12000L, 12000L);
 
@@ -255,6 +273,8 @@ public class GremiosPlugin extends JavaPlugin {
             siege.rescan();
             turrets.rescan();
             zones.syncAll();
+            flags.syncAll();
+            towns.syncAll();
             board.syncAll();
             banners.refreshAll();
             npcs.syncAll();
@@ -299,6 +319,11 @@ public class GremiosPlugin extends JavaPlugin {
         if (tutorial != null) tutorial.save();
         if (seasons != null) seasons.save();
         if (rooms != null) rooms.save();
+        if (flags != null) {
+            flags.save();
+            flags.shutdown();
+        }
+        if (towns != null) towns.save();
         if (relics != null) {
             relics.save();
             relics.cleanup();

@@ -130,7 +130,7 @@ public class NpcManager {
         t.npcUuid.put(r.key(), nv.getUniqueId().toString());
     }
 
-    private void remove(Territory t, NpcRole r) {
+    public void remove(Territory t, NpcRole r) {
         Villager v = find(t, r);
         while (v != null) {
             v.remove();
@@ -174,6 +174,39 @@ public class NpcManager {
             int y = w.getHighestBlockYAt((int) Math.floor(x), (int) Math.floor(z)) + 1;
             Location l = safe(new Location(w, x, y, z, yaw, 0f));
             t.npcPos.put(r.key(), new double[]{l.getX(), l.getY(), l.getZ(), yaw});
+        }
+        plugin.territories.save();
+    }
+
+    /** NPC en puntos ALEATORIOS del territorio (sobre suelo libre, separados entre sí). */
+    public void autoPlaceRandom(Territory t) {
+        World w = t.bukkitWorld();
+        if (w == null) return;
+        java.util.Random rnd = new java.util.Random();
+        double cx = (t.minX + t.maxX) / 2.0 + 0.5, cz = (t.minZ + t.maxZ) / 2.0 + 0.5;
+        int margin = 3;
+        double halfX = Math.max(1, (t.maxX - t.minX) / 2.0 - margin), halfZ = Math.max(1, (t.maxZ - t.minZ) / 2.0 - margin);
+        double rx = Math.min(halfX, plugin.getConfig().getDouble("npcs.radio-aleatorio", 24));
+        double rz = Math.min(halfZ, plugin.getConfig().getDouble("npcs.radio-aleatorio", 24));
+        java.util.List<double[]> placed = new java.util.ArrayList<>();
+        for (NpcRole r : NpcRole.values()) {
+            Location best = null;
+            for (int tries = 0; tries < 40 && best == null; tries++) {
+                double x = cx + (rnd.nextDouble() * 2 - 1) * rx, z = cz + (rnd.nextDouble() * 2 - 1) * rz;
+                int y = w.getHighestBlockYAt((int) Math.floor(x), (int) Math.floor(z)) + 1;
+                Location l = safe(new Location(w, x, y, z, 0f, 0f));
+                if (l.getBlockX() < t.minX || l.getBlockX() > t.maxX || l.getBlockZ() < t.minZ || l.getBlockZ() > t.maxZ) continue;
+                boolean far = true;
+                for (double[] o : placed) if (Math.hypot(o[0] - l.getX(), o[1] - l.getZ()) < 3.0) far = false;
+                if (far) best = l;
+            }
+            if (best == null) {
+                autoPlace(t, true);
+                return;
+            }
+            placed.add(new double[]{best.getX(), best.getZ()});
+            float yaw = (float) Math.toDegrees(Math.atan2(-(cx - best.getX()), cz - best.getZ()));
+            t.npcPos.put(r.key(), new double[]{best.getX(), best.getY(), best.getZ(), yaw});
         }
         plugin.territories.save();
     }

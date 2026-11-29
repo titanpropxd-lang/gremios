@@ -219,6 +219,8 @@ public class GremioCommand implements CommandExecutor, TabCompleter {
             case "casa" -> new ExtraCommands(plugin).casa(p);
             case "reliquias", "reliquia" -> new ExtraCommands(plugin).reliquias(p);
             case "altar" -> new ExtraCommands(plugin).altar(p);
+            case "banderas", "bandera" -> plugin.flagGui.open(p);
+            case "dominio" -> plugin.flagGui.openRanking(p);
             default -> help(p);
         }
         return true;
@@ -386,7 +388,7 @@ public class GremioCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             for (String s : List.of("menu", "ayuda", "crear", "info", "invitar", "aceptar", "rechazar", "solicitar", "salir", "expulsar", "promover",
-                    "degradar", "banco", "menusimple", "depositar", "retirar", "chat", "c", "top", "mapa", "tp", "asedio", "puerta", "tecnologias", "diplomacia", "tutorial", "temporada", "habitaciones", "casa", "reliquias", "altar")) {
+                    "degradar", "banco", "menusimple", "depositar", "retirar", "chat", "c", "top", "mapa", "tp", "asedio", "puerta", "tecnologias", "diplomacia", "tutorial", "temporada", "habitaciones", "casa", "reliquias", "altar", "banderas", "dominio")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
         } else if (args.length == 2) {

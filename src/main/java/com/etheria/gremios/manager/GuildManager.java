@@ -168,6 +168,7 @@ public class GuildManager {
     }
 
     public void addMember(Guild g, UUID u, String name, Rank r) {
+        plugin.towns.onJoinGuild(u);
         g.members.put(u, new Guild.MemberData(name, r));
         g.requests.remove(u);
         playerGuild.put(u, g.id);
@@ -205,6 +206,8 @@ public class GuildManager {
         plugin.seasons.onGuildGone(g);
         plugin.relics.onGuildGone(g);
         plugin.rooms.onGuildGone(g);
+        plugin.flags.onGuildGone(g);
+        plugin.towns.onGuildGone(g);
         if (g.hasTerritory()) {
             Territory t = plugin.territories.get(g.territoryId);
             if (t != null) plugin.territories.release(t, true, null);

@@ -253,6 +253,9 @@ npcs:
   auto-al-crear: true
   # Si un territorio está libre (sin dueño) se ven igualmente los NPC. Si no, solo aparecen al comprarlo.
   mostrar-en-libres: true
+  # NUEVO: al reclamar un territorio los NPC aparecen en puntos aleatorios de la zona
+  aleatorio-al-reclamar: true
+  radio-aleatorio: 24
 
 # Mejoras de reino (se pagan del banco del gremio, Mariscal o superior). Todo opcional: hay valores por defecto.
 reino:
@@ -360,7 +363,7 @@ tecnologias:
 #  "/sf research <jugador> <TAB>" y ajusta las listas.
 # =====================================================================
 slimefun:
-  activo: false
+  activo: true
   plugin: Slimefun                  # nombre exacto del plugin (por si tu fork se llama distinto)
   comando: "sf research {jugador} {investigacion}"
   investigaciones:
@@ -410,65 +413,47 @@ tutorial:
   recompensa-xp-gremio: 150
   comandos: []                      # ej: ["give {jugador} diamond 3"]
 
-# ============================================================
-#  TEMPORADAS Y RANKING SEMANAL (MVP)
-# ============================================================
-temporadas:
-  activo: true
-  dia-cierre: LUNES          # día en que se cierra la semana (LUNES..DOMINGO)
-  hora-cierre: 20            # hora (0-23) en la zona horaria del servidor
-  semanas: 4                 # semanas por temporada; al terminar se reinicia el ranking
-  baja-cooldown-minutos: 10  # no cuenta matar varias veces al mismo jugador antes de este tiempo
-  puntos:
-    mision: 10
-    baja: 15                 # matar a un enemigo en guerra/asedio
-    nodo-por-100-de-dano: 2.0
-    raid-victoria-gremio: 100
-    raid-defensa-gremio: 80
-    raid-participante: 25
-    reliquia-semanal: 25     # puntos pasivos por reliquia custodiada
-  premios:
-    # coronas para el 1º, 2º y 3º de la SEMANA
-    jugador-top: [32, 16, 8]
-    gremio-top: [64, 32, 16]
-    gremio-xp: 400
-    # premios de FIN DE TEMPORADA
-    temporada-jugador: [200, 100, 50]
-    temporada-gremio: [400, 200, 100]
-    temporada-xp: 2000
-    # comandos de consola extra ({jugador} se reemplaza). Ej: "give {jugador} diamond 5"
-    comandos-mvp: []
-    comandos-campeon: []
 
 # ============================================================
-#  CASAS Y HABITACIONES
+#  BANDERAS DE DOMINIO
 # ============================================================
-habitaciones:
+# Las pones tú (/gremioadmin bandera crear <id>). Un gremio la COMPRA y su territorio se extiende en un círculo;
+# hay que pagar el mantenimiento o vuelve a ser neutral. Otro gremio la reconquista quedándose dentro del círculo.
+banderas:
   activo: true
-  varita: STICK
-  maximo-por-gremio: 8
-  volumen-maximo: 4000
-  rango-gestionar: MARISCAL   # quién crea/borra habitaciones (el dueño edita los permisos de la suya)
-  defecto:                    # rangos mínimos iniciales (NADIE = solo dueño/líder)
-    entrar: RECLUTA
-    usar: RECLUTA
-    construir: RECLUTA
+  radio: 48                       # radio del círculo por defecto (bloques)
+  precio: 500                     # monedas del banco del gremio
+  captura-segundos: 180           # tiempo para reconquistar
+  mantenimiento-horas: 24         # cada cuánto hay que pagar
+  mantenimiento-monedas: 100      # monedas del banco por pago
+  mantenimiento-items:            # recursos que paga el jugador que hace el pago (MATERIAL:cantidad)
+    - IRON_INGOT:16
+    - OAK_LOG:32
+  gracia-horas: 6                 # tras vencer el pago, tiempo extra antes de volver a neutral
+  proteccion-tras-captura-segundos: 600
+  proteger-construccion: true     # solo el gremio dueño (y aliados) construye dentro del círculo
+  contiguidad: true               # la bandera debe tocar tu territorio o una bandera tuya
+  separacion-maxima: 16           # hueco permitido en esa contigüidad
+  maximo-por-gremio: 10
 
 # ============================================================
-#  RELIQUIAS
+#  PUEBLOS (refugios para jugadores sin gremio)
 # ============================================================
-reliquias:
+pueblos:
   activo: true
-  max-por-gremio: 3
-  robo-por-raid: 1            # reliquias que se lleva el atacante al ganar un asedio (-1 = todas)
-  rango-reclamar: OFICIAL
-  mostrar-coordenadas-libres: true
-
-# ============================================================
-#  ESQUEMAS (.schem) — el plugin los pega sin WorldEdit
-# ============================================================
-# Carpeta: plugins/GremiosGUI/esquemas/ (se rellena sola con 24 estructuras de zonas; puedes añadir los tuyos).
-esquemas:
-  ms-por-tick: 25        # tiempo máximo por tick pegando bloques (bajalo si hay lag)
-  deshacer-maximo: 3     # cuántos pegados se pueden deshacer por admin
-  autoconfigurar: true   # al pegar una estructura (koth, jefe, mina, tala, cantera, pesca) crea sola la zona/evento ya listo
+  radio: 24                       # protección alrededor de la campana
+  separacion: 16                  # distancia extra mínima entre pueblos
+  max-miembros: 10
+  coste-campana: 0                # monedas por la campana de refugio (0 = gratis)
+  mundos: []                      # vacío = cualquier mundo
+  max-por-gremio: 5               # pueblos vasallos por gremio
+  tributo-monedas: 50
+  tributo-horas: 24
+  tributo-fallos: 2               # pagos fallidos para quedar "en mora" (el señor puede declarar guerra)
+  guerra-horas: 24
+  guerras-max: 2
+  tregua-horas: 24
+  puntos-victoria: 10             # bajas para ganar
+  captura-segundos: 120           # tiempo capturando la campana enemiga
+  radio-campana: 6
+  botin-pct: 30                   # % del tesoro que paga el pueblo derrotado

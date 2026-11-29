@@ -78,6 +78,8 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
             case "diplomacia", "dip" -> adminDiplo(s, args);
             case "temporada", "temporadas", "ranking" -> new ExtraCommands(plugin).adminSeason(s, args);
             case "reliquia", "reliquias" -> new ExtraCommands(plugin).adminRelic(s, args);
+            case "bandera", "banderas" -> new FlagTownAdmin(plugin).flag(s, args);
+            case "pueblo", "pueblos" -> new FlagTownAdmin(plugin).town(s, args);
             case "esquema", "esquemas", "estructura", "estructuras", "schem" -> new ExtraCommands(plugin).adminSchem(s, args);
             case "discord" -> {
                 String dsub = args.length > 1 ? args[1].toLowerCase() : "";
@@ -471,7 +473,7 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (!sender.hasPermission("gremios.admin")) return out;
         if (args.length == 1) {
-            for (String x : List.of("panel", "moneda", "permitir", "quitar", "bypass", "dar", "raid", "xp", "nivel", "banco", "disolver", "reload", "evento", "zona", "mision", "tablon", "modelo", "npc", "discord", "web", "version", "ayuda", "diagnostico", "asistente", "auditoria", "temporada", "reliquia", "esquema")) {
+            for (String x : List.of("panel", "moneda", "permitir", "quitar", "bypass", "dar", "raid", "xp", "nivel", "banco", "disolver", "reload", "evento", "zona", "mision", "tablon", "modelo", "npc", "discord", "web", "version", "ayuda", "diagnostico", "asistente", "auditoria", "temporada", "reliquia", "esquema", "bandera", "pueblo")) {
                 if (x.startsWith(args[0].toLowerCase())) out.add(x);
             }
         } else if (args.length == 2) {
@@ -483,6 +485,8 @@ public class GremioAdminCommand implements CommandExecutor, TabCompleter {
             else if (s.equals("tablon")) out.addAll(TablonCommand.SUBS);
             else if (s.equals("modelo")) out.addAll(List.of("probar", "giro", "refrescar"));
             else if (s.equals("esquema")) out.addAll(List.of("menu", "lista", "pegar", "deshacer", "recargar", "info"));
+            else if (s.equals("bandera")) out.addAll(List.of("crear", "borrar", "lista", "info", "set", "item", "limpiaritems", "neutral", "dar", "tp", "ranking"));
+            else if (s.equals("pueblo")) out.addAll(List.of("lista", "info", "borrar", "vasallo", "liberar", "tesoro", "guerra", "paz"));
             else if (s.equals("raid")) out.addAll(List.of("prueba", "forzar", "terminar", "lista", "historial"));
             else if (s.equals("permitir") || s.equals("quitar") || s.equals("dar")) {
                 for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) out.add(p.getName());

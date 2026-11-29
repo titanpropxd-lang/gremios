@@ -15,6 +15,10 @@ commands:
     description: Administración de territorios (admin).
     aliases: [terr]
     usage: /territorio <varita|crear|borrar|lista|info|precio|setspawn|setnodo|npc|snapshot|reset|liberar|tp>
+  pueblo:
+    description: Pueblos (refugios) para jugadores sin gremio.
+    aliases: [pueblos, town]
+    usage: /pueblo <campana|info|lista|invitar|aceptar|salir|guerra|...>
   gremioadmin:
     description: Administración del sistema de gremios (admin).
     aliases: [gadmin]

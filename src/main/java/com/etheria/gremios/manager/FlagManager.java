@@ -95,7 +95,7 @@ public class FlagManager implements Listener {
 
     public FlagManager(GremiosPlugin plugin) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "banderas.yml");
+        this.file = new File(plugin.getDataFolder(), "dominio.yml");
         this.kStand = plugin.key("flag_stand");
         load();
     }
@@ -616,7 +616,7 @@ public class FlagManager implements Listener {
         try {
             y.save(file);
         } catch (IOException e) {
-            plugin.getLogger().warning("No se pudo guardar banderas.yml: " + e.getMessage());
+            plugin.getLogger().warning("No se pudo guardar dominio.yml: " + e.getMessage());
         }
     }
 
