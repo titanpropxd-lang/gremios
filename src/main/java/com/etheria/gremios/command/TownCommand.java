@@ -81,11 +81,22 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                     Msg.to(p, "§cCantidad no válida.");
                 }
             }
+            case "aportar" -> res(p, plugin.towns.contribute(p));
+            case "mantenimiento", "mant" -> {
+                if (mine == null) Msg.to(p, "§cNo estás en un pueblo.");
+                else {
+                    Msg.raw(p, plugin.towns.upkeepText(mine));
+                    Msg.raw(p, "§7Tesoro: §f" + Msg.num(mine.treasury) + " §7| Próximo pago en §f" + Msg.dur(Math.max(0, mine.upkeepDue - System.currentTimeMillis())));
+                    String miss = plugin.towns.upkeepMissing(mine);
+                    Msg.raw(p, miss.isEmpty() ? "§aTodo listo para el próximo pago." : "§cFalta: §f" + miss);
+                    Msg.raw(p, "§7Pon monedas con §f/pueblo depositar <n>§7 y recursos con §f/pueblo aportar§7 (con el objeto en la mano).");
+                }
+            }
             case "disolver" -> {
                 if (mine == null || !p.getUniqueId().equals(mine.leader)) Msg.to(p, "§cSolo el líder del pueblo.");
                 else {
-                    plugin.towns.dissolve(mine, "Lo decide el líder.");
-                    Msg.to(p, "§7Pueblo disuelto.");
+                    String err = plugin.towns.removeByLeader(p, mine, false);
+                    if (err != null) Msg.to(p, "§c" + err);
                 }
             }
             case "vasallaje" -> {
@@ -129,6 +140,7 @@ public class TownCommand implements CommandExecutor, TabCompleter {
         Msg.raw(p, "§e/pueblo campana §7- consigue la campana para fundar uno");
         Msg.raw(p, "§e/pueblo info [nombre] §7| §e/pueblo lista §7| §e/pueblo guerras");
         Msg.raw(p, "§e/pueblo invitar|aceptar|salir|expulsar|lider|nombre|depositar|disolver");
+        Msg.raw(p, "§e/pueblo mantenimiento §7- qué pide el pueblo | §e/pueblo aportar §7- da el recurso de tu mano");
         Msg.raw(p, "§e/pueblo vasallaje <aceptar|rechazar> §7- ofertas de un gremio");
         Msg.raw(p, "§e/pueblo guerra <pueblo> §7- (gremio o pueblo) | §e/pueblo ofrecer|liberar <pueblo> §7(gremio)");
     }
@@ -137,7 +149,7 @@ public class TownCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String x : List.of("campana", "info", "lista", "guerras", "invitar", "aceptar", "salir", "expulsar", "lider", "nombre", "depositar", "disolver", "vasallaje", "ofrecer", "liberar", "guerra"))
+            for (String x : List.of("campana", "info", "lista", "guerras", "invitar", "aceptar", "salir", "expulsar", "lider", "nombre", "depositar", "aportar", "mantenimiento", "disolver", "vasallaje", "ofrecer", "liberar", "guerra"))
                 if (x.startsWith(a[0].toLowerCase(Locale.ROOT))) out.add(x);
         } else if (a.length == 2 && List.of("info", "ofrecer", "liberar", "guerra").contains(a[0].toLowerCase(Locale.ROOT))) {
             for (Town t : plugin.towns.all()) if (t.name.toLowerCase(Locale.ROOT).startsWith(a[1].toLowerCase(Locale.ROOT))) out.add(t.name);

@@ -159,7 +159,7 @@ public class WebMapManager {
                 if (plugin.getConfig().getBoolean("web.prerender-al-iniciar", true)) prerender(0);
             });
         }
-        long every = Math.max(20L, plugin.getConfig().getLong("web.refresco-segundos", 5) * 20L);
+        long every = Math.max(20L, plugin.getConfig().getLong("web.refresco-segundos", 10) * 20L);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::refresh, every, every);
         plugin.getLogger().info("Mapa web en " + link());
     }
@@ -320,7 +320,37 @@ public class WebMapManager {
                 b.append(f ? "" : ",").append("{\"id\":").append(q(bd.id)).append(",\"world\":").append(q(bd.world)).append(",\"x\":").append((int) bd.x).append(",\"z\":").append((int) bd.z).append("}");
                 f = false;
             }
-            b.append("],\"terreno\":").append(plugin.getConfig().getBoolean("web.mapa-terreno", true));
+            b.append("],\"banderas\":[");
+            f = true;
+            for (FlagManager.Flag fl : plugin.flags.all()) {
+                if (fl.world == null) continue;
+                Guild og = fl.owner == null ? null : plugin.guilds.byId(fl.owner);
+                b.append(f ? "" : ",").append("{\"id\":").append(q(fl.id)).append(",\"nombre\":").append(q(clean(fl.name)))
+                        .append(",\"world\":").append(q(fl.world)).append(",\"cx\":").append((int) fl.x).append(",\"cz\":").append((int) fl.z)
+                        .append(",\"radio\":").append(fl.radius)
+                        .append(",\"dueno\":").append(og == null ? "null" : q(clean(og.name)))
+                        .append(",\"duenoId\":").append(og == null ? "null" : q(og.id))
+                        .append(",\"color\":").append(q(og == null ? "#9E9E9E" : colorOf(og.id)))
+                        .append(",\"estado\":").append(q(clean(plugin.flags.statusOf(fl)))).append("}");
+                f = false;
+            }
+            b.append("],\"pueblos\":[");
+            f = true;
+            for (TownManager.Town tw : plugin.towns.all()) {
+                if (tw.world == null) continue;
+                Guild lord = tw.lord == null ? null : plugin.guilds.byId(tw.lord);
+                b.append(f ? "" : ",").append("{\"id\":").append(q(tw.id)).append(",\"nombre\":").append(q(clean(tw.name)))
+                        .append(",\"world\":").append(q(tw.world)).append(",\"cx\":").append(tw.bx).append(",\"cz\":").append(tw.bz)
+                        .append(",\"radio\":").append(plugin.towns.radius())
+                        .append(",\"lider\":").append(q(tw.leader == null ? null : tw.members.get(tw.leader)))
+                        .append(",\"miembros\":").append(tw.members.size())
+                        .append(",\"senor\":").append(lord == null ? "null" : q(clean(lord.name)))
+                        .append(",\"senorColor\":").append(lord == null ? "null" : q(colorOf(lord.id)))
+                        .append(",\"color\":").append(q("#26C6DA")).append("}");
+                f = false;
+            }
+            b.append("],\"refresco\":").append(Math.max(3, plugin.getConfig().getLong("web.refresco-segundos", 10)));
+            b.append(",\"terreno\":").append(plugin.getConfig().getBoolean("web.mapa-terreno", true));
             b.append(",\"cabezas\":").append(plugin.getConfig().getBoolean("web.cabezas", true));
             b.append("}");
             json = b.toString();

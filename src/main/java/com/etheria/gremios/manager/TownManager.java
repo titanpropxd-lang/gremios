@@ -62,6 +62,10 @@ public class TownManager implements Listener {
         public long nextTribute;
         public int missed;
         public UUID standUuid;
+        /** Mantenimiento: cuándo vence el próximo pago, fallos seguidos y recursos aportados. */
+        public long upkeepDue;
+        public int upkeepMissed;
+        public final Map<String, Integer> stock = new LinkedHashMap<>();
 
         public Town(String id, String name) {
             this.id = id;
@@ -264,6 +268,7 @@ public class TownManager implements Listener {
             t.bx = l.getBlockX();
             t.by = l.getBlockY();
             t.bz = l.getBlockZ();
+            t.upkeepDue = System.currentTimeMillis() + upkeepInterval();
             towns.put(id, t);
             syncStand(t);
             save();
@@ -382,6 +387,125 @@ public class TownManager implements Listener {
         tellTown(t, "§a+" + Msg.num(amount) + " §7al tesoro (" + p.getName() + ").");
         save();
         return null;
+    }
+
+    /** El líder (o un admin) retira la campana: el pueblo se disuelve y el líder recupera la campana. */
+    public String removeByLeader(Player p, Town t, boolean byAdmin) {
+        if (!byAdmin && !p.getUniqueId().equals(t.leader)) return "Solo el líder del pueblo.";
+        if (!byAdmin && !warsOf("T:" + t.id).isEmpty()) return "No puedes disolver el pueblo mientras está en guerra.";
+        dissolve(t, byAdmin ? "Lo decide un administrador." : "El líder retiró la campana.");
+        if (!byAdmin) {
+            var left = p.getInventory().addItem(bellItem());
+            for (ItemStack it : left.values()) p.getWorld().dropItemNaturally(p.getLocation(), it);
+            Msg.to(p, "§7Pueblo disuelto. Recuperaste tu §6campana de refugio§7: puedes fundar otro pueblo en otro sitio.");
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ mantenimiento (monedas del tesoro + recursos)
+
+    public boolean upkeepOn() {
+        return plugin.getConfig().getBoolean("pueblos.mantenimiento.activo", true);
+    }
+
+    public long upkeepInterval() {
+        return Math.max(1L, (long) (plugin.getConfig().getDouble("pueblos.mantenimiento.horas", 48.0) * 3600_000L));
+    }
+
+    public long upkeepCoins() {
+        return Math.max(0, plugin.getConfig().getLong("pueblos.mantenimiento.monedas", 30));
+    }
+
+    /** Recursos que pide el mantenimiento (MATERIAL:cantidad en el config). */
+    public Map<Material, Integer> upkeepItems() {
+        Map<Material, Integer> m = new LinkedHashMap<>();
+        for (String s : plugin.getConfig().getStringList("pueblos.mantenimiento.items")) {
+            String[] p = s.split(":");
+            Material mat = Material.matchMaterial(p[0].trim());
+            if (mat == null || mat.isAir()) continue;
+            int n = 1;
+            try {
+                if (p.length > 1) n = Math.max(1, Integer.parseInt(p[1].trim()));
+            } catch (NumberFormatException ignored) {
+            }
+            m.merge(mat, n, Integer::sum);
+        }
+        return m;
+    }
+
+    /** Qué falta para el próximo pago (vacío = todo listo). */
+    public String upkeepMissing(Town t) {
+        StringBuilder b = new StringBuilder();
+        long c = upkeepCoins();
+        if (t.treasury < c) b.append(Msg.num(c - t.treasury)).append(" ").append(plugin.currency.name());
+        for (Map.Entry<Material, Integer> en : upkeepItems().entrySet()) {
+            int have = t.stock.getOrDefault(en.getKey().name(), 0);
+            if (have < en.getValue()) {
+                if (b.length() > 0) b.append(", ");
+                b.append(en.getValue() - have).append("× ").append(en.getKey().name().toLowerCase(Locale.ROOT).replace('_', ' '));
+            }
+        }
+        return b.toString();
+    }
+
+    public String upkeepText(Town t) {
+        StringBuilder b = new StringBuilder("§7Mantenimiento cada §f" + Msg.dur(upkeepInterval()) + "§7: §f" + Msg.num(upkeepCoins()) + " " + plugin.currency.name());
+        for (Map.Entry<Material, Integer> en : upkeepItems().entrySet())
+            b.append("§7, §f").append(en.getValue()).append("× ").append(en.getKey().name().toLowerCase(Locale.ROOT).replace('_', ' '))
+                    .append(" §8(").append(t.stock.getOrDefault(en.getKey().name(), 0)).append(")");
+        return b.toString();
+    }
+
+    /** Aporta al almacén del pueblo el recurso que lleva en la mano (si el mantenimiento lo pide). */
+    public String contribute(Player p) {
+        Town t = of(p.getUniqueId());
+        if (t == null) return "No estás en un pueblo.";
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        if (hand == null || hand.getType().isAir()) return "Sostén en la mano el recurso que quieres aportar.";
+        if (!upkeepItems().containsKey(hand.getType())) return "El mantenimiento no pide ese recurso. Mira /pueblo mantenimiento.";
+        if (hand.hasItemMeta() && (hand.getItemMeta().hasDisplayName() || hand.getItemMeta().hasLore())) return "Ese objeto es especial; aporta recursos normales.";
+        int n = hand.getAmount();
+        t.stock.merge(hand.getType().name(), n, Integer::sum);
+        p.getInventory().setItemInMainHand(null);
+        tellTown(t, "§a+" + n + "× " + hand.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ') + " §7al almacén (" + p.getName() + ").");
+        save();
+        return null;
+    }
+
+    private void upkeepTick(long now) {
+        if (!upkeepOn()) return;
+        long iv = upkeepInterval();
+        int maxFail = Math.max(0, plugin.getConfig().getInt("pueblos.mantenimiento.fallos-max", 2));
+        long retry = Math.max(60_000L, (long) (plugin.getConfig().getDouble("pueblos.mantenimiento.reintento-horas", 6.0) * 3600_000L));
+        for (Town t : new ArrayList<>(towns.values())) {
+            if (t.upkeepDue == 0) {
+                t.upkeepDue = now + iv;
+                continue;
+            }
+            if (now < t.upkeepDue) continue;
+            String miss = upkeepMissing(t);
+            if (miss.isEmpty()) {
+                t.treasury -= upkeepCoins();
+                for (Map.Entry<Material, Integer> en : upkeepItems().entrySet()) {
+                    int left = t.stock.getOrDefault(en.getKey().name(), 0) - en.getValue();
+                    if (left <= 0) t.stock.remove(en.getKey().name());
+                    else t.stock.put(en.getKey().name(), left);
+                }
+                t.upkeepMissed = 0;
+                t.upkeepDue = now + iv;
+                tellTown(t, "§a✔ Mantenimiento del pueblo pagado. Próximo en §f" + Msg.dur(iv) + "§a.");
+            } else {
+                t.upkeepMissed++;
+                if (t.upkeepMissed > maxFail) {
+                    dissolve(t, "No pudo pagar el mantenimiento.");
+                    continue;
+                }
+                t.upkeepDue = now + retry;
+                tellTown(t, "§c⚠ Falta el mantenimiento (" + t.upkeepMissed + "/" + (maxFail + 1) + "): §f" + miss
+                        + "§c. Deposita con §f/pueblo depositar§c y aporta con §f/pueblo aportar§c o el pueblo se disolverá.");
+            }
+            save();
+        }
     }
 
     public void dissolve(Town t, String why) {
@@ -645,13 +769,56 @@ public class TownManager implements Listener {
         return f != null && warBetween(f, "T:" + t.id) != null;
     }
 
+    // ------------------------------------------------------------------ avisos de entrada / salida
+    private final Map<UUID, String> inside = new HashMap<>();
+
+    @EventHandler
+    public void onMoveTown(org.bukkit.event.player.PlayerMoveEvent e) {
+        Location f = e.getFrom(), to = e.getTo();
+        if (to == null) return;
+        if (f.getWorld() == to.getWorld() && f.getBlockX() == to.getBlockX() && f.getBlockZ() == to.getBlockZ()) return;
+        if (!enabled() || !plugin.getConfig().getBoolean("pueblos.avisos-entrada", true)) return;
+        Player p = e.getPlayer();
+        Town now = at(to);
+        String nowId = now == null ? null : now.id;
+        String was = inside.get(p.getUniqueId());
+        if (java.util.Objects.equals(was, nowId)) return;
+        if (nowId == null) inside.remove(p.getUniqueId());
+        else inside.put(p.getUniqueId(), nowId);
+        if (was != null) {
+            Town old = towns.get(was);
+            if (old != null) p.sendMessage("§7➜ Sales del pueblo §f" + old.name + "§7.");
+        }
+        if (now != null) {
+            Guild lord = now.lord == null ? null : plugin.guilds.byId(now.lord);
+            String who = now.leader == null ? null : now.members.get(now.leader);
+            p.sendMessage("§6➜ Entras al pueblo §e" + now.name + "§6" + (who != null ? " §7(líder: §f" + who + "§7)" : "")
+                    + (lord != null ? " §7· vasallo de §f" + lord.name : " §7· independiente"));
+        }
+    }
+
+    @EventHandler
+    public void onQuitTown(org.bukkit.event.player.PlayerQuitEvent e) {
+        inside.remove(e.getPlayer().getUniqueId());
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         Location l = e.getBlock().getLocation();
         for (Town t : towns.values()) {
             if (t.world.equals(l.getWorld().getName()) && t.bx == l.getBlockX() && t.by == l.getBlockY() && t.bz == l.getBlockZ()) {
                 e.setCancelled(true);
-                Msg.actionbar(e.getPlayer(), "§cLa campana solo cae si conquistan el pueblo en guerra.");
+                Player bp = e.getPlayer();
+                boolean leader = bp.getUniqueId().equals(t.leader);
+                boolean admin = bp.hasPermission("gremios.admin") && bp.getGameMode() == GameMode.CREATIVE;
+                if (!leader && !admin) {
+                    Msg.actionbar(bp, "§cLa campana solo la retira el líder, o cae si conquistan el pueblo en guerra.");
+                } else if (!bp.isSneaking()) {
+                    Msg.actionbar(bp, "§eAgáchate (Shift) y rómpela para disolver el pueblo y recuperar la campana.");
+                } else {
+                    String err = removeByLeader(bp, t, admin && !leader);
+                    if (err != null) Msg.actionbar(bp, "§c" + err);
+                }
                 return;
             }
         }
@@ -734,6 +901,7 @@ public class TownManager implements Listener {
         if (!enabled()) return;
         long now = System.currentTimeMillis();
         tributeTick(now);
+        if ((now / 1000) % 10 == 0) upkeepTick(now);
         proposals.removeIf(x -> x.expires < now);
         invites.values().removeIf(v -> Long.parseLong(v[1]) < now);
         if ((now / 1000) % 20 == 0) for (Town t : towns.values()) syncStand(t);
@@ -849,6 +1017,10 @@ public class TownManager implements Listener {
             s.set("tributo", t.nextTribute);
             s.set("moras", t.missed);
             s.set("stand", t.standUuid == null ? null : t.standUuid.toString());
+            s.set("mant-vence", t.upkeepDue);
+            s.set("mant-fallos", t.upkeepMissed);
+            ConfigurationSection rs = s.createSection("reserva");
+            for (Map.Entry<String, Integer> en : t.stock.entrySet()) rs.set(en.getKey(), en.getValue());
         }
         List<String> ws = new ArrayList<>();
         for (War w : wars) ws.add(w.a + ";" + w.b + ";" + w.start + ";" + w.end + ";" + w.scoreA + ";" + w.scoreB + ";" + w.admin);
@@ -898,6 +1070,10 @@ public class TownManager implements Listener {
                 t.vassalSince = s.getLong("vasallo-desde");
                 t.nextTribute = s.getLong("tributo");
                 t.missed = s.getInt("moras");
+                t.upkeepDue = s.getLong("mant-vence");
+                t.upkeepMissed = s.getInt("mant-fallos");
+                ConfigurationSection rs = s.getConfigurationSection("reserva");
+                if (rs != null) for (String k : rs.getKeys(false)) t.stock.put(k, rs.getInt(k));
                 String st = s.getString("stand");
                 if (st != null) {
                     try {

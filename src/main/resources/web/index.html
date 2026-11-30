@@ -63,6 +63,8 @@ label.chk{display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer;u
  <div id="layers" class="box"><h4>Capas</h4>
    <label class="chk"><input type="checkbox" id="l_r" checked> Terreno</label>
    <label class="chk"><input type="checkbox" id="l_t" checked> Territorios</label>
+   <label class="chk"><input type="checkbox" id="l_f" checked> Banderas (dominio)</label>
+   <label class="chk"><input type="checkbox" id="l_w" checked> Pueblos</label>
    <label class="chk"><input type="checkbox" id="l_z" checked> Zonas de recursos</label>
    <label class="chk"><input type="checkbox" id="l_e" checked> Eventos</label>
    <label class="chk"><input type="checkbox" id="l_b" checked> Tablones</label>
@@ -99,6 +101,8 @@ function items(){
  if(!D)return [];
  var o=[];
  if(layer('l_t'))D.territorios.forEach(function(t){if(t.world===world)o.push({k:'t',d:t,x1:t.x1,z1:t.z1,x2:t.x2+1,z2:t.z2+1})});
+ if(layer('l_f'))(D.banderas||[]).forEach(function(t){if(t.world===world)o.push({k:'f',circle:1,d:t,x1:t.cx-t.radio,z1:t.cz-t.radio,x2:t.cx+t.radio,z2:t.cz+t.radio})});
+ if(layer('l_w'))(D.pueblos||[]).forEach(function(t){if(t.world===world)o.push({k:'w',circle:1,d:t,x1:t.cx-t.radio,z1:t.cz-t.radio,x2:t.cx+t.radio,z2:t.cz+t.radio})});
  if(layer('l_z'))D.zonas.forEach(function(t){if(t.world===world)o.push({k:'z',d:t,x1:t.x1,z1:t.z1,x2:t.x2+1,z2:t.z2+1})});
  if(layer('l_e'))D.eventos.forEach(function(t){if(t.world===world)o.push({k:'e',d:t,x1:t.x1,z1:t.z1,x2:t.x2+1,z2:t.z2+1})});
  if(layer('l_b'))D.tablones.forEach(function(t){if(t.world===world)o.push({k:'b',d:t,x1:t.x,z1:t.z,x2:t.x,z2:t.z})});
@@ -111,6 +115,8 @@ function iconFor(it){
  if(it.k==='z')return ICON[it.d.tipo]||'⛏';
  if(it.k==='e')return it.d.tipo==='JEFE'?'💀':'👑';
  if(it.k==='b')return '📜';
+ if(it.k==='f')return '🚩';
+ if(it.k==='w')return '🔔';
  return '';
 }
 function tileImg(w,z,tx,tz){
@@ -171,6 +177,13 @@ function draw(){
  var list=items();
  list.forEach(function(it){
   if(it.k==='b'||it.k==='p')return;
+  if(it.circle){
+   var cc=w2s((it.x1+it.x2)/2,(it.z1+it.z2)/2),rr=(it.x2-it.x1)/2*view.s,col2=it.d.color||'#9E9E9E';
+   ctx.fillStyle=rgba(col2,it.k==='w'?0.24:0.16);ctx.beginPath();ctx.arc(cc[0],cc[1],rr,0,7);ctx.fill();
+   ctx.lineWidth=(sel&&sel.d===it.d)?3:2;ctx.strokeStyle=rgba(col2,0.95);ctx.setLineDash(it.k==='w'?[8,4]:[]);ctx.stroke();ctx.setLineDash([]);
+   if(it.k==='w'&&it.d.senorColor){ctx.strokeStyle=rgba(it.d.senorColor,0.9);ctx.lineWidth=2;ctx.beginPath();ctx.arc(cc[0],cc[1],rr+4,0,7);ctx.stroke()}
+   return;
+  }
   var a=w2s(it.x1,it.z1),b=w2s(it.x2,it.z2),w=b[0]-a[0],h=b[1]-a[1];
   var col=it.d.color||'#9E9E9E',alpha=it.k==='t'?0.28:0.22;
   if(it.k==='e'){col=it.d.activo?'#FFC107':'#7a6a3a';alpha=it.d.activo?0.35:0.15}
@@ -198,7 +211,8 @@ function draw(){
   if(it.k!=='b'&&view.s>0.08){
    ctx.font='600 12px system-ui';var t=it.d.nombre;
    ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(t,p[0],p[1]+size*0.75+4);ctx.fillStyle='#f4e7c4';ctx.fillText(t,p[0],p[1]+size*0.75+4);
-   if(it.k==='t'&&it.d.dueno&&view.s>0.12){ctx.font='11px system-ui';ctx.lineWidth=3;ctx.strokeText(it.d.dueno,p[0],p[1]+size*0.75+18);ctx.fillStyle=it.d.color;ctx.fillText(it.d.dueno,p[0],p[1]+size*0.75+18)}
+   if(it.k==='w'&&view.s>0.12){ctx.font='11px system-ui';ctx.lineWidth=3;var sub=it.d.senor?('vasallo de '+it.d.senor):'pueblo independiente';ctx.strokeText(sub,p[0],p[1]+size*0.75+18);ctx.fillStyle=it.d.senorColor||it.d.color;ctx.fillText(sub,p[0],p[1]+size*0.75+18)}
+   if((it.k==='t'||it.k==='f')&&it.d.dueno&&view.s>0.12){ctx.font='11px system-ui';ctx.lineWidth=3;ctx.strokeText(it.d.dueno,p[0],p[1]+size*0.75+18);ctx.fillStyle=it.d.color;ctx.fillText(it.d.dueno,p[0],p[1]+size*0.75+18)}
   }
  });
  // nodos
@@ -208,6 +222,7 @@ function find(px,py){
  var w=s2w(px,py),L=items(),best=null,area=1e18;
  L.forEach(function(it){
   var pad=(it.k==='b'||it.k==='p')?14/view.s:0;
+  if(it.circle){var ccx=(it.x1+it.x2)/2,ccz=(it.z1+it.z2)/2,rad=(it.x2-it.x1)/2;if(Math.hypot(w[0]-ccx,w[1]-ccz)>rad)return;var ar=3.14*rad*rad;if(ar<area){area=ar;best=it}return}
   if(w[0]>=it.x1-pad&&w[0]<=it.x2+pad&&w[1]>=it.z1-pad&&w[1]<=it.z2+pad){
    var a=(it.x2-it.x1+1)*(it.z2-it.z1+1);
    if(it.k==='b'||it.k==='p')a=0; if(a<area){area=a;best=it}
@@ -236,6 +251,16 @@ function showCard(it){
   text(b,'p',d.tipo==='JEFE'?'Evento de jefe':'Rey de la colina (KOTH)');
   text(b,'p',d.activo?'🔥 EN MARCHA AHORA':'Inactivo');
   text(b,'p','Recompensa: '+d.xp+' XP','m');
+ }else if(it.k==='f'){
+  text(b,'h3','🚩 '+d.nombre);
+  text(b,'p',d.dueno?('Dominada por: '+d.dueno):'Bandera neutral: ¡cómprala!');
+  text(b,'p',d.estado||'','m');
+  text(b,'p','Radio: '+d.radio+' bloques · Centro: '+d.cx+', '+d.cz,'m');
+ }else if(it.k==='w'){
+  text(b,'h3','🔔 '+d.nombre);
+  text(b,'p',d.senor?('Vasallo de '+d.senor):'Pueblo independiente');
+  text(b,'p','Líder: '+(d.lider||'—')+' · '+d.miembros+' miembro'+(d.miembros===1?'':'s'));
+  text(b,'p','Radio: '+d.radio+' bloques · Campana: '+d.cx+', '+d.cz,'m');
  }else if(it.k==='b'){
   text(b,'h3','📜 Tablón de misiones');text(b,'p','Coordenadas: '+d.x+', '+d.z,'m');
  }else{
@@ -278,6 +303,12 @@ function buildList(){
  var ts=D.territorios.filter(function(t){return !q||t.nombre.toLowerCase().indexOf(q)>=0});
  if(ts.length)head2('Territorios');
  ts.forEach(function(t){row(t.color,t.nombre,t.dueno?('De '+t.dueno):'Libre',function(){world=t.world;$('world').value=world;var it={k:'t',d:t,x1:t.x1,z1:t.z1,x2:t.x2+1,z2:t.z2+1};centerOn(it);showCard(it);if(window.innerWidth<=700)$('side').classList.remove('open')})});
+ var ws=(D.pueblos||[]).filter(function(t){return !q||t.nombre.toLowerCase().indexOf(q)>=0});
+ if(ws.length)head2('Pueblos');
+ ws.forEach(function(t){row(t.color,'🔔 '+t.nombre,t.senor?('Vasallo de '+t.senor):'Independiente · '+t.miembros+' miembros',function(){world=t.world;$('world').value=world;var it={k:'w',circle:1,d:t,x1:t.cx-t.radio,z1:t.cz-t.radio,x2:t.cx+t.radio,z2:t.cz+t.radio};centerOn(it);showCard(it);if(window.innerWidth<=700)$('side').classList.remove('open')})});
+ var fs=(D.banderas||[]).filter(function(t){return !q||t.nombre.toLowerCase().indexOf(q)>=0});
+ if(fs.length)head2('Banderas');
+ fs.forEach(function(t){row(t.color,'🚩 '+t.nombre,t.dueno?('De '+t.dueno):'Neutral',function(){world=t.world;$('world').value=world;var it={k:'f',circle:1,d:t,x1:t.cx-t.radio,z1:t.cz-t.radio,x2:t.cx+t.radio,z2:t.cz+t.radio};centerOn(it);showCard(it)})});
  var zs=D.zonas.filter(function(t){return !q||t.nombre.toLowerCase().indexOf(q)>=0});
  if(zs.length)head2('Zonas');
  zs.forEach(function(t){row(t.color,(ICON[t.tipo]||'')+' '+t.nombre,t.dueno?('Controla '+t.dueno):'Libre',function(){world=t.world;$('world').value=world;var it={k:'z',d:t,x1:t.x1,z1:t.z1,x2:t.x2+1,z2:t.z2+1};centerOn(it);showCard(it);if(window.innerWidth<=700)$('side').classList.remove('open')})});
@@ -288,12 +319,12 @@ function buildList(){
 function load(){
  var u='/api/mapa'+(KEY?('?k='+encodeURIComponent(KEY)):'');
  fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-  D=j;$('off').style.display='none';tv=Math.floor(Date.now()/60000);$('title').textContent=j.servidor||'Mapa del reino';document.title=(j.servidor||'Mapa')+' · mapa';
+  D=j;if(j.refresco)RF=Math.max(3,j.refresco)*1000;$('off').style.display='none';tv=Math.floor(Date.now()/60000);$('title').textContent=j.servidor||'Mapa del reino';document.title=(j.servidor||'Mapa')+' · mapa';
   var sw=$('world'),cur=world;
   if(sw.options.length!==j.mundos.length){sw.textContent='';j.mundos.forEach(function(m){var o=document.createElement('option');o.value=m;o.textContent=m;sw.appendChild(o)})}
   if(!cur){var pref=j.territorios.length?j.territorios[0].world:j.mundos[0];world=pref;sw.value=pref}
   var live=j.eventos.filter(function(e){return e.activo}).length,war=j.territorios.filter(function(t){return t.asedio}).length;
-  $('sub').textContent=P.length+' en línea · '+j.gremios.length+' gremios · '+j.territorios.length+' territorios'+(war?(' · ⚔ '+war+' asedio'+(war>1?'s':'')):'')+(live?(' · 🔥 '+live+' evento'+(live>1?'s':'')):'');
+  $('sub').textContent=P.length+' en línea · '+j.gremios.length+' gremios · '+j.territorios.length+' territorios · '+(j.pueblos||[]).length+' pueblos'+(war?(' · ⚔ '+war+' asedio'+(war>1?'s':'')):'')+(live?(' · 🔥 '+live+' evento'+(live>1?'s':'')):'');
   if(first){first=false;if(!j.terreno)$('l_g').checked=true;fit()}
   if(sel){var m=null;items().forEach(function(i){if(i.d.id&&i.d.id===sel.d.id&&i.k===sel.k)m=i});if(m)sel=m}
   buildList();draw();
@@ -350,7 +381,8 @@ function loadP(){
   draw();
  }).catch(function(){});
 }
-resize();load();loadP();setInterval(load,5000);setInterval(loadP,1500);setInterval(buildList,6000);
+var RF=10000;function loop(){load();setTimeout(loop,RF)}
+resize();loop();loadP();setInterval(loadP,1500);setInterval(buildList,6000);
 })();
 </script>
 </body>

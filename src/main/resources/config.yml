@@ -283,7 +283,7 @@ web:
   url: ""                   # enlace público si usas dominio o proxy, p. ej. https://mapa.miserver.com
   clave: ""                 # opcional: si pones algo, el enlace lleva ?k=clave y sin ella da 403
   titulo: "Crónicas de la Corona Rota"
-  refresco-segundos: 5
+  refresco-segundos: 10     # cada cuántos segundos se actualizan territorios, banderas, pueblos, etc. en el mapa
   mostrar-jugadores: true   # jugadores en vivo en el mapa; cada uno puede ocultarse con /gremio ocultar
   cabezas: true             # muestra la cabeza (skin) del jugador, descargada de mc-heads.net; false = solo un punto
   ocultar-espectadores: true  # no muestra a quien esté en modo espectador ni en vanish
@@ -442,6 +442,18 @@ banderas:
 pueblos:
   activo: true
   radio: 24                       # protección alrededor de la campana
+  avisos-entrada: true            # mensaje en el chat al entrar o salir de un pueblo
+  # El pueblo debe mantenerse: monedas del tesoro (/pueblo depositar) + recursos (/pueblo aportar con el objeto en la mano).
+  # Si falla más de "fallos-max" veces seguidas, el pueblo se disuelve.
+  mantenimiento:
+    activo: true
+    horas: 48                     # cada cuántas horas se cobra
+    monedas: 30
+    items:                        # MATERIAL:cantidad
+      - OAK_LOG:32
+      - COBBLESTONE:64
+    fallos-max: 2
+    reintento-horas: 6            # tras un fallo, cuándo vuelve a intentarlo
   separacion: 16                  # distancia extra mínima entre pueblos
   max-miembros: 10
   coste-campana: 0                # monedas por la campana de refugio (0 = gratis)
