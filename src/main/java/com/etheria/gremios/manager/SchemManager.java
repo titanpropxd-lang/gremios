@@ -562,6 +562,22 @@ public class SchemManager {
         String nm = pretty(s.name);
         String key = s.name.toLowerCase(Locale.ROOT);
         switch (s.cat) {
+            case "bandera" -> {
+                // la bandera queda en el centro de la estructura, sobre su base (el mástil está en el centro)
+                String id = key.replaceAll("[^a-z0-9_\\-]", "_");
+                if (id.length() > 20) id = id.substring(0, 20);
+                String cur = id;
+                int k = 2;
+                while (plugin.flags.get(cur) != null) cur = id + "_" + k++;
+                Location c = new Location(w, (x1 + x2) / 2, y1 + 1, (z1 + z2) / 2);
+                String err = plugin.flags.create(cur, nm, c);
+                if (err != null) {
+                    Msg.to(who, "§c" + err);
+                    return;
+                }
+                Msg.to(who, "§a✔ Bandera §f" + nm + " §acreada y lista (id §f" + cur + "§a). Los gremios ya pueden comprarla: §f/gremio banderas"
+                        + " §7| ajustar: §f/gremioadmin bandera set " + cur + " radio|precio|captura|horas|monedas <valor>");
+            }
             case "koth", "jefe" -> {
                 boolean koth = s.cat.equals("koth");
                 String id = freeId(s.name, false);
@@ -684,6 +700,7 @@ public class SchemManager {
     public static Material iconOf(String cat) {
         return switch (cat) {
             case "koth" -> Material.GOLDEN_HELMET;
+            case "bandera" -> Material.RED_BANNER;
             case "jefe" -> Material.WITHER_SKELETON_SKULL;
             case "mina" -> Material.IRON_PICKAXE;
             case "pesca" -> Material.FISHING_ROD;

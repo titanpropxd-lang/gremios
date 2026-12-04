@@ -35,6 +35,7 @@ public class SchemGui implements Listener {
         CAT_NAMES.put("pesca", "§bPesca");
         CAT_NAMES.put("tala", "§aTala");
         CAT_NAMES.put("cantera", "§eCanteras");
+        CAT_NAMES.put("bandera", "§cBanderas de dominio");
     }
 
     private static final class Holder implements InventoryHolder {

@@ -22,3 +22,7 @@ tala/tala_arboleda_antigua.schem
 tala/tala_aserradero.schem
 tala/tala_atalaya_lenador.schem
 tala/tala_campamento_maderero.schem
+bandera/bandera_atalaya.schem
+bandera/bandera_fortin.schem
+bandera/bandera_santuario.schem
+bandera/bandera_tumulo.schem
