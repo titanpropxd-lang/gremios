@@ -471,10 +471,13 @@ public class FlagManager implements Listener {
         return o != null && plugin.guilds.isAllied(g, o);
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         if (!mayBuild(e.getPlayer(), e.getBlock().getLocation())) {
             e.setCancelled(true);
+            e.setDropItems(false);
+            e.setExpToDrop(0);
+            com.etheria.gremios.util.DenyGuard.mark(e.getBlock());
             Msg.actionbar(e.getPlayer(), "§cTerritorio de " + ownerName(e.getBlock().getLocation()) + "§c: no puedes construir aquí.");
         }
     }

@@ -76,12 +76,15 @@ public class ProtectionListener implements Listener {
 
     // ------------------------------------------------------------------ bloques
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         Territory t = plugin.territories.at(e.getBlock().getLocation());
         if (t == null) return;
         if (!allowed(e.getPlayer(), t, false)) {
             e.setCancelled(true);
+            e.setDropItems(false);
+            e.setExpToDrop(0);
+            com.etheria.gremios.util.DenyGuard.mark(e.getBlock());
             deny(e.getPlayer(), t);
         }
     }
