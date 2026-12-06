@@ -69,20 +69,9 @@ public class ZoneProtectionListener implements Listener {
         return true;
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (block(e.getPlayer(), e.getBlock().getLocation())) {
-            e.setCancelled(true);
-            e.setDropItems(false);
-            e.setExpToDrop(0);
-            com.etheria.gremios.util.DenyGuard.mark(e.getBlock());
-        }
-    }
-
-    /** Si otro plugin suelta loot de un bloque cuya rotura se denegó, se borra (anti-duplicación). */
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onItemSpawn(org.bukkit.event.entity.ItemSpawnEvent e) {
-        if (com.etheria.gremios.util.DenyGuard.recent(e.getLocation())) e.setCancelled(true);
+        if (block(e.getPlayer(), e.getBlock().getLocation())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

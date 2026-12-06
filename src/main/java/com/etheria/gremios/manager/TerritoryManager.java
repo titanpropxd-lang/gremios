@@ -1,5 +1,6 @@
 package com.etheria.gremios.manager;
 
+import com.etheria.gremios.model.Rank;
 import com.etheria.gremios.GremiosPlugin;
 import com.etheria.gremios.model.Guild;
 import com.etheria.gremios.model.Territory;
@@ -77,7 +78,7 @@ public class TerritoryManager {
         int x = l.getBlockX(), y = l.getBlockY(), z = l.getBlockZ();
         String w = l.getWorld().getName();
         for (Territory t : territories.values()) {
-            if (t.world.equals(w) && t.contains(x, y, z)) return t;
+            if (t.world.equals(w) && (t.contains(x, y, z) || t.inExtra(x, z))) return t;
         }
         return null;
     }
@@ -88,6 +89,74 @@ public class TerritoryManager {
 
     public boolean busy(Territory t) {
         return t.resetting || plugin.raids.get(t.id) != null;
+    }
+
+    // ------------------------------------------------------------------ expansión por chunks
+
+    public boolean expansionOn() {
+        return plugin.getConfig().getBoolean("territorio.expansion.activa", true);
+    }
+
+    public long chunkCost() {
+        return Math.max(0, plugin.getConfig().getLong("territorio.expansion.coste", 64));
+    }
+
+    /** Máximo de chunks extra según el nivel del territorio del gremio (1 pueblo, 2 fortaleza, 3 reinado). */
+    public int chunkMax(Guild g) {
+        java.util.List<Integer> l = plugin.getConfig().getIntegerList("territorio.expansion.max-por-nivel");
+        if (l.isEmpty()) l = java.util.List.of(4, 10, 20);
+        int i = Math.max(0, Math.min(l.size() - 1, g.territoryLevel - 1));
+        return l.get(i);
+    }
+
+    private boolean chunkOverlapsBase(Territory o, int cx, int cz) {
+        int x0 = cx << 4, x1 = x0 + 15, z0 = cz << 4, z1 = z0 + 15;
+        return x1 >= o.minX && x0 <= o.maxX && z1 >= o.minZ && z0 <= o.maxZ;
+    }
+
+    /** Reclama el chunk donde está el jugador para el territorio de su gremio. Devuelve un error o null. */
+    public String claimChunk(Player p, Guild g) {
+        if (!expansionOn()) return "La expansión de territorio está desactivada.";
+        Territory t = ownedBy(g);
+        if (t == null) return "Tu gremio no tiene territorio.";
+        Rank rk = g.rankOf(p.getUniqueId());
+        if (rk == null || !rk.atLeast(Rank.OFICIAL)) return "Solo oficiales o superior pueden reclamar chunks.";
+        if (busy(t)) return "No puedes expandir durante un asedio o una restauración.";
+        org.bukkit.Chunk ch = p.getLocation().getChunk();
+        int cx = ch.getX(), cz = ch.getZ();
+        if (!p.getWorld().getName().equals(t.world)) return "Estás en otro mundo.";
+        if (t.baseChunk(cx, cz) || t.extra.contains(Territory.ck(cx, cz))) {
+            if (at(p.getLocation()) == t) return "Este chunk ya es de tu territorio.";
+        }
+        if (!t.adjacentChunk(cx, cz)) return "Solo puedes reclamar chunks pegados a tu territorio (o a otro chunk tuyo).";
+        for (Territory o : territories.values()) {
+            if (o == t || !o.world.equals(t.world)) continue;
+            if (chunkOverlapsBase(o, cx, cz) || o.extra.contains(Territory.ck(cx, cz))) return "Ese chunk pertenece a otro territorio.";
+        }
+        Location mid = new Location(p.getWorld(), (cx << 4) + 8, p.getLocation().getY(), (cz << 4) + 8);
+        if (plugin.towns.at(mid) != null) return "Ese chunk está dentro de un pueblo.";
+        if (plugin.flags.anyAt(mid) != null) return "Ese chunk está dentro de una bandera de dominio.";
+        if (t.extra.size() >= chunkMax(g)) return "Tu territorio ya tiene el máximo de chunks extra (" + chunkMax(g) + "). Súbelo de nivel para más.";
+        long cost = chunkCost();
+        if (cost > 0 && !plugin.guilds.withdraw(g, p, cost)) return "El banco del gremio no tiene " + plugin.currency.fmt(cost) + ".";
+        t.extra.add(Territory.ck(cx, cz));
+        save();
+        plugin.guilds.broadcast(g, "§a➕ " + p.getName() + " reclamó el chunk §f" + cx + "," + cz + " §apara el territorio (" + t.extra.size() + "/" + chunkMax(g) + ").");
+        return null;
+    }
+
+    /** Suelta el chunk extra donde está el jugador. */
+    public String dropChunk(Player p, Guild g) {
+        Territory t = ownedBy(g);
+        if (t == null) return "Tu gremio no tiene territorio.";
+        Rank rk = g.rankOf(p.getUniqueId());
+        if (rk == null || !rk.atLeast(Rank.OFICIAL)) return "Solo oficiales o superior pueden soltar chunks.";
+        if (busy(t)) return "No puedes hacerlo durante un asedio o una restauración.";
+        org.bukkit.Chunk ch = p.getLocation().getChunk();
+        if (!p.getWorld().getName().equals(t.world) || !t.extra.remove(Territory.ck(ch.getX(), ch.getZ()))) return "Aquí no hay un chunk extra de tu territorio.";
+        save();
+        plugin.guilds.broadcast(g, "§e➖ " + p.getName() + " soltó el chunk §f" + ch.getX() + "," + ch.getZ() + "§e.");
+        return null;
     }
 
     // ------------------------------------------------------------------ selección con varita
@@ -217,6 +286,7 @@ public class TerritoryManager {
             g.territoryLevel = 0;
         }
         t.ownerGuildId = null;
+        t.extra.clear();
         plugin.npcs.removeAll(t);
         plugin.siege.removeUnitsIn(t);
         plugin.turrets.removeIn(t);
@@ -401,6 +471,9 @@ public class TerritoryManager {
             s.set("priceRein", t.priceRein);
             s.set("owner", t.ownerGuildId);
             s.set("resetting", t.resetting);
+            List<String> ex = new ArrayList<>();
+            for (long k : t.extra) ex.add((int) (k >> 32) + "," + (int) k);
+            s.set("extra", ex);
         }
         try {
             y.save(file);
@@ -451,6 +524,10 @@ public class TerritoryManager {
                 t.priceRein = s.getLong("priceRein", -1);
                 t.ownerGuildId = s.getString("owner");
                 t.resetting = s.getBoolean("resetting");
+                for (String ks : s.getStringList("extra")) {
+                    String[] pr = ks.split(",");
+                    if (pr.length == 2) t.extra.add(Territory.ck(Integer.parseInt(pr[0].trim()), Integer.parseInt(pr[1].trim())));
+                }
                 territories.put(id, t);
                 loadDamage(t);
             } catch (Exception ex) {

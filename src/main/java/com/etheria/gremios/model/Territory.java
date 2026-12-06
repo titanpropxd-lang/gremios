@@ -30,6 +30,32 @@ public class Territory {
     public String ownerGuildId;
     public boolean resetting;
 
+    /** Chunks extra reclamados por el gremio dueño, pegados al territorio (clave = chunkX,chunkZ). */
+    public final java.util.Set<Long> extra = new java.util.LinkedHashSet<>();
+
+    public static long ck(int cx, int cz) {
+        return ((long) cx << 32) | (cz & 0xffffffffL);
+    }
+
+    public boolean inExtra(int x, int z) {
+        return !extra.isEmpty() && extra.contains(ck(x >> 4, z >> 4));
+    }
+
+    /** ¿Este chunk cae dentro de la caja base del territorio? */
+    public boolean baseChunk(int cx, int cz) {
+        return cx >= (minX >> 4) && cx <= (maxX >> 4) && cz >= (minZ >> 4) && cz <= (maxZ >> 4);
+    }
+
+    /** ¿Este chunk está pegado (lado a lado) a la caja base o a un chunk extra? */
+    public boolean adjacentChunk(int cx, int cz) {
+        int[][] d = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] o : d) {
+            int nx = cx + o[0], nz = cz + o[1];
+            if (baseChunk(nx, nz) || extra.contains(ck(nx, nz))) return true;
+        }
+        return false;
+    }
+
     public Territory(String id, String name) {
         this.id = id;
         this.name = name;

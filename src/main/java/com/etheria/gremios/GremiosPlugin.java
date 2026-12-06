@@ -189,6 +189,7 @@ public class GremiosPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new ZoneListener(this), this);
         Bukkit.getPluginManager().registerEvents(prompts, this);
         Bukkit.getPluginManager().registerEvents(new ProtectionListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new com.etheria.gremios.listener.ZoneProtectionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
         Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
         Bukkit.getPluginManager().registerEvents(new com.etheria.gremios.listener.AntiAbuseListener(this), this);

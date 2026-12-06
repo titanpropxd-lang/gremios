@@ -221,6 +221,7 @@ public class GremioCommand implements CommandExecutor, TabCompleter {
             case "altar" -> new ExtraCommands(plugin).altar(p);
             case "banderas", "bandera" -> plugin.flagGui.open(p);
             case "dominio" -> plugin.flagGui.openRanking(p);
+            case "chunk", "chunks", "expandir" -> chunkCmd(p, g, args);
             default -> help(p);
         }
         return true;
@@ -364,6 +365,37 @@ public class GremioCommand implements CommandExecutor, TabCompleter {
         Msg.raw(p, "§7Miembros: " + sb);
     }
 
+    private void chunkCmd(Player p, Guild g, String[] args) {
+        if (g == null) {
+            Msg.to(p, "§cNo estás en un gremio.");
+            return;
+        }
+        String act = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "info";
+        switch (act) {
+            case "reclamar", "claim" -> {
+                String err = plugin.territories.claimChunk(p, g);
+                if (err != null) Msg.to(p, "§c" + err);
+            }
+            case "soltar", "liberar" -> {
+                String err = plugin.territories.dropChunk(p, g);
+                if (err != null) Msg.to(p, "§c" + err);
+            }
+            default -> {
+                Territory t = plugin.territories.ownedBy(g);
+                if (t == null) {
+                    Msg.to(p, "§cTu gremio no tiene territorio.");
+                    return;
+                }
+                Msg.raw(p, "§6§m      §r §eExpansión de territorio §6§m      ");
+                Msg.raw(p, "§7Chunks extra: §f" + t.extra.size() + "§7/§f" + plugin.territories.chunkMax(g)
+                        + " §7· coste por chunk: §e" + plugin.currency.fmt(plugin.territories.chunkCost()));
+                Msg.raw(p, "§e/gremio chunk reclamar §7- reclama el chunk donde estás (debe estar pegado a tu territorio)");
+                Msg.raw(p, "§e/gremio chunk soltar §7- suelta el chunk extra donde estás");
+                Msg.raw(p, "§8Solo oficiales o superior. Se paga del banco del gremio.");
+            }
+        }
+    }
+
     private void help(Player p) {
         Msg.raw(p, "§6§m      §r §eGremios §6§m      ");
         Msg.raw(p, "§e/gremio §7- abre el menú");
@@ -388,11 +420,14 @@ public class GremioCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             for (String s : List.of("menu", "ayuda", "crear", "info", "invitar", "aceptar", "rechazar", "solicitar", "salir", "expulsar", "promover",
-                    "degradar", "banco", "menusimple", "depositar", "retirar", "chat", "c", "top", "mapa", "tp", "asedio", "puerta", "tecnologias", "diplomacia", "tutorial", "temporada", "habitaciones", "casa", "reliquias", "altar", "banderas", "dominio")) {
+                    "degradar", "banco", "menusimple", "depositar", "retirar", "chat", "c", "top", "mapa", "tp", "asedio", "puerta", "tecnologias", "diplomacia", "tutorial", "temporada", "habitaciones", "casa", "reliquias", "altar", "banderas", "dominio", "chunk")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
         } else if (args.length == 2) {
             String s = args[0].toLowerCase();
+            if (s.equals("chunk")) {
+                for (String o : List.of("info", "reclamar", "soltar")) if (o.startsWith(args[1].toLowerCase())) out.add(o);
+            }
             if (s.equals("invitar")) {
                 for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) out.add(p.getName());
             } else if (s.equals("info") || s.equals("solicitar")) {
