@@ -828,6 +828,25 @@ public class TownManager implements Listener {
         }
     }
 
+    /** Cofres/barriles/hornos y puertas: solo miembros del pueblo (o enemigos en guerra con él). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onUseInTown(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        if (!enabled()) return;
+        org.bukkit.block.Block b = e.getClickedBlock();
+        Material m = b.getType();
+        if (m == Material.BELL) return;
+        boolean door = org.bukkit.Tag.DOORS.isTagged(m) || org.bukkit.Tag.TRAPDOORS.isTagged(m) || org.bukkit.Tag.FENCE_GATES.isTagged(m);
+        boolean cont = m == Material.ENDER_CHEST ? false : (b.getState() instanceof org.bukkit.block.Container
+                || m == Material.CHISELED_BOOKSHELF || m == Material.LECTERN || m == Material.JUKEBOX);
+        if (door && !plugin.getConfig().getBoolean("pueblos.proteger-puertas", true)) return;
+        if (cont && !plugin.getConfig().getBoolean("pueblos.proteger-cofres", true)) return;
+        if (!door && !cont) return;
+        if (mayBuild(e.getPlayer(), b.getLocation())) return;
+        e.setCancelled(true);
+        Msg.actionbar(e.getPlayer(), "§cTerreno de un pueblo: " + (door ? "no puedes abrir esta puerta." : "no puedes abrir esto."));
+    }
+
     @EventHandler
     public void onBellClick(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null) return;
