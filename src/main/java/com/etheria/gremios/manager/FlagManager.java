@@ -459,12 +459,20 @@ public class FlagManager implements Listener {
 
     // ------------------------------------------------------------------ protección
 
+    /** Gremio con el que juega el jugador: el suyo, o el gremio señor de su pueblo vasallo. */
+    private Guild effGuild(Player p) {
+        Guild g = plugin.guilds.of(p);
+        if (g != null) return g;
+        TownManager.Town t = plugin.towns.of(p.getUniqueId());
+        return t == null ? null : plugin.towns.lordOf(t);
+    }
+
     private boolean mayBuild(Player p, Location l) {
         if (!enabled() || !plugin.getConfig().getBoolean("banderas.proteger-construccion", true)) return true;
         if (p.hasPermission("gremios.admin") && p.getGameMode() == GameMode.CREATIVE) return true;
         Flag f = ownedAt(l);
         if (f == null) return true;
-        Guild g = plugin.guilds.of(p);
+        Guild g = effGuild(p);
         if (g == null) return false;
         if (g.id.equals(f.owner)) return true;
         Guild o = ownerOf(f);
@@ -529,7 +537,7 @@ public class FlagManager implements Listener {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) continue;
                 if (p.isDead() || !f.inside(p.getLocation())) continue;
-                Guild pg = plugin.guilds.of(p);
+                Guild pg = effGuild(p);
                 if (pg == null) continue;
                 String key = pg.id;
                 // los aliados del dueño cuentan como defensores

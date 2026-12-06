@@ -139,8 +139,16 @@ public class ZoneManager {
     // ------------------------------------------------------------------ bandos
 
     public String factionOf(Player p) {
+        // Mismo gremio = mismo bando (no compiten entre ellos). Sin gremio: el pueblo (o el gremio señor
+        // si el pueblo es vasallo). Solo si no tiene nada de eso, compite como jugador suelto.
         Guild g = plugin.guilds.of(p);
-        return g != null ? "G:" + g.id : "P:" + p.getUniqueId();
+        if (g != null) return "G:" + g.id;
+        TownManager.Town t = plugin.towns.of(p.getUniqueId());
+        if (t != null) {
+            Guild lord = plugin.towns.lordOf(t);
+            return lord != null ? "G:" + lord.id : "T:" + t.id;
+        }
+        return "P:" + p.getUniqueId();
     }
 
     public String factionName(String f) {
@@ -148,6 +156,10 @@ public class ZoneManager {
         if (f.startsWith("G:")) {
             Guild g = plugin.guilds.byId(f.substring(2));
             return g == null ? "Gremio desaparecido" : g.name;
+        }
+        if (f.startsWith("T:")) {
+            TownManager.Town tw = plugin.towns.get(f.substring(2));
+            return tw == null ? "Pueblo desaparecido" : tw.name;
         }
         try {
             String n = Bukkit.getOfflinePlayer(UUID.fromString(f.substring(2))).getName();
